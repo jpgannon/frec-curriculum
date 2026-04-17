@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learning Objectives · FREC Curriculum Analysis</title>
+<link rel="stylesheet" href="frec.css">
+<style>
+.section-intro { max-width: 680px; margin-bottom: 2rem; }
+.section-intro p { font-size: 0.875rem; color: var(--text2); line-height: 1.8; margin-bottom: 0.5rem; }
+.lo-count-strip {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem;
+}
+.lo-count-card {
+  flex: 1; min-width: 120px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 14px;
+  border-left: 3px solid var(--border);
+}
+.lo-count-card .lc-major { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.lo-count-card .lc-num { font-family: var(--serif); font-size: 1.8rem; line-height: 1; color: var(--text); }
+.lo-count-card .lc-label { font-size: 0.65rem; color: var(--text2); margin-top: 2px; }
+.theme-legend {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;
+}
+.theme-leg-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.72rem; color: var(--text2);
+}
+.tlsq { width: 10px; height: 10px; border-radius: 50%; }
+.matrix-note {
+  font-size: 0.72rem; color: var(--text3); margin-bottom: 1rem;
+  font-style: italic;
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">FREC Curriculum <span>· VT 2026</span></a>
+  <a href="objectives.html" class="active">Learning Objectives</a>
+  <a href="courses.html">Courses</a>
+  <a href="faculty.html">Faculty</a>
+</nav>
+
+<div class="page-header">
+  <div class="eyebrow">Section 01</div>
+  <h1>Learning Objectives</h1>
+  <p class="subtitle">Comparing learning objectives across all five FREC majors, as stated in their April 2026 curriculum review slide decks. Objectives are grouped into seven thematic domains.</p>
+</div>
+
+<div class="content">
+
+  <div class="section-intro">
+    <p>Each major's LOs were drawn directly from its faculty review presentation — not inferred from course descriptions. This means the LO frameworks differ structurally: Forestry uses SAF accreditation outcomes; EDS uses an 8-domain taxonomy; ERM uses a spatial systems model; ECS lists 4 major-level + 3 track-level outcomes; WRPM maps 5 outcomes directly to required courses.</p>
+  </div>
+
+  <!-- LO count cards -->
+  <div class="lo-count-strip" id="lo-count-strip"></div>
+
+  <!-- Theme legend -->
+  <div class="theme-legend" id="theme-legend"></div>
+
+  <!-- Mode tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn on" onclick="setMode('shared',this)">Shared themes</button>
+    <button class="tab-btn" onclick="setMode('diff',this)">Unique to each major</button>
+  </div>
+
+  <p class="matrix-note" id="matrix-note">Each cell shows the number of thematic domains shared between two majors. Click any cell to explore the specific objectives.</p>
+
+  <!-- Heatmap -->
+  <div class="heatmap-wrap">
+    <table class="heatmap" id="heatmap"></table>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend" id="hm-legend">
+    <div class="leg-item"><div class="leg-sq" style="background:#1a3a1a;border:1px solid #2d5a2d"></div>1 theme</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#1e4d2b"></div>2–3 themes</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#256b39"></div>4 themes</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#2d8a48"></div>5+ themes</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#1e2333;border:1px solid #2a3050"></div>0 / diagonal</div>
+  </div>
+
+  <!-- Detail panel -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="empty-state">Click any cell in the matrix to explore shared or unique learning objectives between two majors.</div>
+  </div>
+
+</div><!-- /content -->
+
+<script src="frec-data.js"></script>
+<script>
+let mode = 'shared';
+let lastA = null, lastB = null;
+
+// LO count cards
+const strip = document.getElementById('lo-count-strip');
+MAJORS.forEach(m => {
+  const themes = [...getThemeSet(m)];
+  strip.innerHTML += `<div class="lo-count-card" style="border-left-color:${MAJOR_COLORS[m]}">
+    <div class="lc-major" style="color:${MAJOR_COLORS_L[m]}">${m}</div>
+    <div class="lc-num">${OBJECTIVES[m].length}</div>
+    <div class="lc-label">LOs · ${themes.length} themes</div>
+  </div>`;
+});
+
+// Theme legend
+const tleg = document.getElementById('theme-legend');
+Object.entries(THEMES).forEach(([k,v]) => {
+  tleg.innerHTML += `<div class="theme-leg-item">
+    <div class="tlsq" style="background:${v.color}"></div>
+    <span>${v.label}</span>
+  </div>`;
+});
+
+function sharedBg(n) {
+  if(n===0) return '#0f1117';
+  if(n===1) return '#1a3a1a';
+  if(n<=3)  return '#1e4d2b';
+  if(n===4) return '#256b39';
+  return '#2d8a48';
+}
+function diffBg(n) {
+  if(n===0) return '#0f1117';
+  if(n<=3)  return '#2a1e0f';
+  if(n<=7)  return '#3d2810';
+  if(n<=12) return '#5a3a10';
+  return '#7a4e10';
+}
+
+function setMode(m, el) {
+  mode = m;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  const note = document.getElementById('matrix-note');
+  note.textContent = m === 'shared'
+    ? 'Each cell shows the number of thematic domains shared between two majors. Click any cell to explore.'
+    : 'Upper triangle = row major\'s unique LO count (themes absent in column major). Lower triangle = column major\'s unique count. Click to explore.';
+  buildHeatmap();
+  if(lastA && lastB) showDetail(lastA, lastB);
+}
+
+function buildHeatmap() {
+  const table = document.getElementById('heatmap');
+  table.innerHTML = '';
+  // Header row
+  const hr = table.insertRow();
+  const corner = document.createElement('th');
+  corner.className = 'corner'; hr.appendChild(corner);
+  MAJORS.forEach(m => {
+    const th = document.createElement('th');
+    th.className = 'hm-col-hdr';
+    th.style.background = MAJOR_COLORS[m];
+    th.innerHTML = `<div style="font-size:.8rem;font-weight:600">${m}</div><div style="font-size:.65rem;opacity:.8;margin-top:2px">${MAJOR_NAMES[m]}</div>`;
+    hr.appendChild(th);
+  });
+
+  MAJORS.forEach((mr, ri) => {
+    const tr = table.insertRow();
+    const rh = document.createElement('td');
+    rh.className = 'hm-row-hdr';
+    rh.style.background = MAJOR_COLORS[mr];
+    rh.textContent = mr;
+    tr.appendChild(rh);
+
+    MAJORS.forEach((mc, ci) => {
+      const td = document.createElement('td');
+      if (mr === mc) {
+        td.className = 'hm-cell diag';
+        const themes = [...getThemeSet(mr)];
+        td.innerHTML = `<div class="diag-inner">${OBJECTIVES[mr].length} LOs<br>${themes.length} themes</div>`;
+      } else {
+        td.className = 'hm-cell';
+        if (mode === 'shared') {
+          const sh = getSharedThemes(mr, mc);
+          td.style.background = sharedBg(sh.length);
+          td.innerHTML = sh.length > 0
+            ? `<div class="big">${sh.length}</div><div class="small">${sh.length===1?'theme':'themes'}</div>`
+            : `<div class="small" style="color:var(--text3)">—</div>`;
+        } else {
+          const n = ri < ci ? getDiffLOs(mr,mc).length : getDiffLOs(mc,mr).length;
+          const lbl = ri < ci ? mr : mc;
+          td.style.background = diffBg(n);
+          td.innerHTML = n > 0
+            ? `<div class="big">${n}</div><div class="small">${lbl} only</div>`
+            : `<div class="small" style="color:var(--text3)">none</div>`;
+        }
+        td.onclick = () => { lastA=mr; lastB=mc; highlightCell(td); showDetail(mr,mc); };
+      }
+      tr.appendChild(td);
+    });
+  });
+}
+
+function highlightCell(el) {
+  document.querySelectorAll('.hm-cell.active').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function showDetail(a, b) {
+  const panel = document.getElementById('detail-panel');
+  const sharedThemes = getSharedThemes(a, b);
+  const uniA = getDiffLOs(a, b);
+  const uniB = getDiffLOs(b, a);
+  const uniThA = getUniqueThemes(a, b);
+  const uniThB = getUniqueThemes(b, a);
+
+  let html = `<div class="dp-hdr">${MAJOR_NAMES[a]} <span style="color:var(--text3)">×</span> ${MAJOR_NAMES[b]}</div>`;
+  html += `<div class="dp-sub-tabs">
+    <button class="dp-sub-tab on" id="dst-shared" onclick="switchSub('shared','${a}','${b}',this)"
+      style="background:${sharedThemes.length?'#2d8a48':'#333'}">
+      Shared &nbsp;<span style="opacity:.8">${sharedThemes.length} themes</span>
+    </button>
+    <button class="dp-sub-tab" id="dst-uniA" onclick="switchSub('uniA','${a}','${b}',this)">
+      Unique to ${a} &nbsp;<span style="opacity:.7">${uniA.length} LOs</span>
+    </button>
+    <button class="dp-sub-tab" id="dst-uniB" onclick="switchSub('uniB','${a}','${b}',this)">
+      Unique to ${b} &nbsp;<span style="opacity:.7">${uniB.length} LOs</span>
+    </button>
+  </div>
+  <div id="dp-body"></div>`;
+  panel.innerHTML = html;
+  renderShared(a, b, sharedThemes);
+}
+
+function switchSub(which, a, b, el) {
+  document.querySelectorAll('.dp-sub-tab').forEach(t => { t.classList.remove('on'); t.style.background=''; });
+  el.classList.add('on');
+  if(which==='shared') { el.style.background='#2d8a48'; renderShared(a,b,getSharedThemes(a,b)); }
+  else if(which==='uniA') { el.style.background=MAJOR_COLORS[a]; renderUnique(a,b,getDiffLOs(a,b),getUniqueThemes(a,b)); }
+  else { el.style.background=MAJOR_COLORS[b]; renderUnique(b,a,getDiffLOs(b,a),getUniqueThemes(b,a)); }
+}
+
+function renderShared(a, b, themes) {
+  const body = document.getElementById('dp-body');
+  if(!themes.length) { body.innerHTML=`<div class="empty-state">No shared thematic domains between these two majors.</div>`; return; }
+  let html = '';
+  themes.forEach(t => {
+    const th = THEMES[t];
+    const aLOs = OBJECTIVES[a].filter(o => o.t.includes(t));
+    const bLOs = OBJECTIVES[b].filter(o => o.t.includes(t));
+    html += `<div class="theme-block">
+      <div class="theme-label">
+        <div class="theme-dot" style="background:${th.color}"></div>
+        <span style="color:${th.color}">${th.label}</span>
+      </div>
+      <div class="lo-two-col">
+        <div>
+          <div class="lo-col-hdr" style="background:${MAJOR_COLORS[a]}">${a} — ${MAJOR_NAMES[a]}</div>
+          ${aLOs.map(o=>`<div class="lo-item">${o.lo}</div>`).join('')}
+        </div>
+        <div>
+          <div class="lo-col-hdr" style="background:${MAJOR_COLORS[b]}">${b} — ${MAJOR_NAMES[b]}</div>
+          ${bLOs.map(o=>`<div class="lo-item">${o.lo}</div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  });
+  body.innerHTML = html;
+}
+
+function renderUnique(major, other, los, themes) {
+  const body = document.getElementById('dp-body');
+  if(!los.length) { body.innerHTML=`<div class="empty-state">All themes in ${MAJOR_NAMES[major]} are also present in ${MAJOR_NAMES[other]}.</div>`; return; }
+  const byTheme = {};
+  los.forEach(lo => lo.t.forEach(t => { if(themes.includes(t)){ if(!byTheme[t])byTheme[t]=[]; if(!byTheme[t].find(x=>x.lo===lo.lo))byTheme[t].push(lo); } }));
+  let html = `<div style="font-size:.8rem;color:var(--text2);margin-bottom:.75rem">
+    Thematic domains in <strong style="color:${MAJOR_COLORS_L[major]}">${MAJOR_NAMES[major]}</strong> 
+    that are entirely absent from <strong>${MAJOR_NAMES[other]}</strong>:
+  </div>`;
+  themes.forEach(t => {
+    const th = THEMES[t]; const los2 = byTheme[t]||[];
+    html += `<div class="theme-block">
+      <div class="theme-label">
+        <div class="theme-dot" style="background:${th.color}"></div>
+        <span style="color:${th.color}">${th.label}</span>
+        <span style="font-size:.7rem;color:var(--text3)">— not in ${MAJOR_NAMES[other]}</span>
+      </div>
+      <div class="diff-block">
+        <div class="lo-col-hdr" style="background:${MAJOR_COLORS[major]};margin-bottom:6px">${major} — ${MAJOR_NAMES[major]}</div>
+        ${los2.map(o=>`<div class="diff-item">${o.lo}</div>`).join('')}
+      </div>
+    </div>`;
+  });
+  body.innerHTML = html;
+}
+
+buildHeatmap();
+</script>
+</body>
+</html>

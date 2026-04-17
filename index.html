@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FREC Curriculum Analysis · Virginia Tech</title>
+<link rel="stylesheet" href="frec.css">
+<style>
+.hero {
+  padding: 5rem 2rem 3rem;
+  max-width: 1100px; margin: 0 auto;
+}
+.hero .eyebrow {
+  font-size: 0.7rem; font-weight: 500; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 1rem;
+}
+.hero h1 {
+  font-family: var(--serif); font-size: clamp(2.4rem, 5vw, 4rem);
+  font-weight: 400; line-height: 1.1; color: var(--text);
+  margin-bottom: 1.25rem; max-width: 750px;
+}
+.hero h1 em { color: var(--accent); font-style: italic; }
+.hero .lead {
+  font-size: 1rem; color: var(--text2); font-weight: 300;
+  max-width: 580px; line-height: 1.8; margin-bottom: 2.5rem;
+}
+.major-row {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 3rem;
+}
+.divider { border: none; border-top: 1px solid var(--border); margin: 0 2rem; }
+.about-section {
+  max-width: 1100px; margin: 2rem auto; padding: 0 2rem;
+}
+.about-section h2 {
+  font-family: var(--serif); font-size: 1.4rem; font-weight: 400;
+  color: var(--text); margin-bottom: 0.75rem;
+}
+.about-section p {
+  font-size: 0.875rem; color: var(--text2); line-height: 1.8; max-width: 680px;
+  margin-bottom: 0.75rem;
+}
+.source-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px; margin-top: 1rem;
+}
+.source-item {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 12px;
+}
+.source-item .si-major { font-size: 0.7rem; font-weight: 600; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+.source-item .si-desc { font-size: 0.72rem; color: var(--text2); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">FREC Curriculum <span>· VT 2026</span></a>
+  <a href="objectives.html">Learning Objectives</a>
+  <a href="courses.html">Courses</a>
+  <a href="faculty.html">Faculty</a>
+</nav>
+
+<div class="hero">
+  <div class="eyebrow">FREC Department · Curriculum Retreat · April 2026</div>
+  <h1>Five majors.<br><em>One department.</em><br>How do they connect?</h1>
+  <p class="lead">An interactive analysis of learning objectives, required courses, and faculty teaching assignments across the five undergraduate majors in Virginia Tech's Department of Forest Resources and Environmental Conservation.</p>
+  <div class="major-row" id="major-chips"></div>
+</div>
+
+<div class="content" style="padding-top:0">
+  <div class="stat-strip" id="stats"></div>
+  <div class="index-grid">
+    <a href="objectives.html" class="index-card">
+      <div class="ic-num">01</div>
+      <h2>Learning Objectives</h2>
+      <p>Compare the learning objectives stated in each major's April 2026 curriculum review slides. See which thematic domains are shared, which are unique, and how the majors relate conceptually.</p>
+      <div class="ic-arrow">Explore objectives →</div>
+    </a>
+    <a href="courses.html" class="index-card">
+      <div class="ic-num">02</div>
+      <h2>Required Courses</h2>
+      <p>Examine the overlap in required courses across majors, see the degree-core courses shared by all four BS degrees, and view instructor assignments from the Spring and Fall 2026 timetable.</p>
+      <div class="ic-arrow">Explore courses →</div>
+    </a>
+    <a href="faculty.html" class="index-card">
+      <div class="ic-num">03</div>
+      <h2>Faculty Teaching Load</h2>
+      <p>See which faculty teach the most courses required by each major, how teaching is distributed across the department, and which instructors span multiple majors.</p>
+      <div class="ic-arrow">Explore faculty →</div>
+    </a>
+  </div>
+</div>
+
+<hr class="divider" style="margin-top:3rem">
+
+<div class="about-section" style="padding-bottom:4rem">
+  <h2>About this analysis</h2>
+  <p>This site was built from two primary sources: the major review slide decks presented at the FREC Curriculum Retreat on April 16, 2026, and the VT Banner Timetable of Classes for Spring and Fall 2026. Learning objectives are reported exactly as stated in the faculty slide decks — not inferred from course catalog descriptions.</p>
+  <p>Required course lists are drawn from the 2025–26 Virginia Tech Undergraduate Catalog. Where multiple tracks exist within a major (Forestry has three; ECS has three), the analysis reflects the Forest Resources Management track for Forestry and the full major-level requirements for ECS.</p>
+  <div class="source-grid" id="source-grid"></div>
+</div>
+
+<script src="frec-data.js"></script>
+<script>
+// Major chips
+const chipDiv = document.getElementById('major-chips');
+MAJORS.forEach(m => {
+  const chip = document.createElement('span');
+  chip.className = 'chip chip-' + m;
+  chip.textContent = m + ' — ' + MAJOR_NAMES[m];
+  chipDiv.appendChild(chip);
+});
+
+// Stats
+const totalLOs = MAJORS.reduce((s,m) => s + OBJECTIVES[m].length, 0);
+const allCourses = new Set(MAJORS.flatMap(m => MAJOR_COURSES[m]));
+const allInstrs = new Set();
+Object.values(INSTRUCTORS).forEach(d => {
+  if(d.spring) d.spring.split('/').forEach(i => allInstrs.add(i.trim()));
+  if(d.fall)   d.fall.split('/').forEach(i => allInstrs.add(i.trim()));
+});
+const coreCount = (new Set(MAJOR_COURSES.FOR.filter(c => MAJOR_COURSES.EDS.includes(c) && MAJOR_COURSES.ERM.includes(c) && MAJOR_COURSES.ECS.includes(c)))).size;
+
+const statsDiv = document.getElementById('stats');
+[
+  [MAJORS.length, 'Majors'],
+  [totalLOs, 'Total LOs'],
+  [allCourses.size, 'Distinct courses'],
+  [coreCount, 'Degree-core courses'],
+  [allInstrs.size, 'Instructors (2025-26)'],
+].forEach(([n,l]) => {
+  statsDiv.innerHTML += `<div class="stat-item"><div class="stat-num">${n}</div><div class="stat-label">${l}</div></div>`;
+});
+
+// Sources
+const sources = {
+  FOR: 'SAF accreditation PLOs (slides 4 & 6)',
+  EDS: '8-domain LO framework (slides 2–5)',
+  ERM: '5-domain + sub-competency framework (slides 4–5)',
+  ECS: 'Major + 3 track LOs (slides 1–2)',
+  WRPM: '5-LO framework (slides 1–2)',
+};
+const sg = document.getElementById('source-grid');
+MAJORS.forEach(m => {
+  sg.innerHTML += `<div class="source-item">
+    <div class="si-major" style="color:${MAJOR_COLORS_L[m]}">${m}</div>
+    <div class="si-desc">${sources[m]}</div>
+  </div>`;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Required Courses · FREC Curriculum Analysis</title>
+<link rel="stylesheet" href="frec.css">
+<style>
+.core-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.core-box h3 {
+  font-family: var(--serif); font-size: 1rem; font-weight: 400;
+  color: var(--accent); margin-bottom: 0.5rem;
+}
+.core-box .core-note {
+  font-size: 0.78rem; color: var(--text2); margin-bottom: 0.75rem; line-height: 1.6;
+}
+.core-courses {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.core-pill {
+  font-size: 0.72rem; font-weight: 500; padding: 3px 10px;
+  background: rgba(200,169,110,0.12); color: var(--accent);
+  border: 1px solid rgba(200,169,110,0.25); border-radius: 4px;
+}
+.instr-note {
+  font-size: 0.72rem; color: var(--text3); margin-top: 1rem;
+  font-style: italic; line-height: 1.6;
+}
+.course-list-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px; margin-top: 0.75rem;
+}
+.course-item {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 7px 10px; font-size: 0.78rem;
+}
+.ci-code { font-weight: 500; color: var(--text); white-space: nowrap; }
+.ci-title { color: var(--text2); font-size: 0.72rem; flex: 1; }
+.ci-instr { font-size: 0.65rem; color: var(--text3); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">FREC Curriculum <span>· VT 2026</span></a>
+  <a href="objectives.html">Learning Objectives</a>
+  <a href="courses.html" class="active">Courses</a>
+  <a href="faculty.html">Faculty</a>
+</nav>
+
+<div class="page-header">
+  <div class="eyebrow">Section 02</div>
+  <h1>Required Courses</h1>
+  <p class="subtitle">Required course overlap across majors, with instructor assignments from the Spring and Fall 2026 Banner timetable. Degree-core courses shared by all four BS majors are shown separately.</p>
+</div>
+
+<div class="content">
+
+  <!-- Degree Core -->
+  <div class="core-box">
+    <h3>Degree core — shared by all four BS majors</h3>
+    <p class="core-note">These 8 courses are required by Forestry, Environmental Data Science, Environmental Resources Management, and Environmental Conservation & Society. Water RPM has its own independent degree structure and does not share this core.</p>
+    <div class="core-courses" id="core-courses"></div>
+  </div>
+
+  <!-- Mode tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn on" onclick="setMode('shared',this)">Shared courses</button>
+    <button class="tab-btn" onclick="setMode('instr',this)">Instructors</button>
+    <button class="tab-btn" onclick="setMode('unique',this)">Unique courses</button>
+  </div>
+
+  <p class="matrix-note" id="matrix-note">Each cell shows courses required by both majors. Click any cell to see the course list and instructor assignments.</p>
+
+  <!-- Heatmap -->
+  <div class="heatmap-wrap">
+    <table class="heatmap" id="heatmap"></table>
+  </div>
+
+  <div class="legend" id="hm-legend">
+    <div class="leg-item"><div class="leg-sq" style="background:#1a2a3a;border:1px solid #263d55"></div>1–4 courses</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#1e3d5a"></div>5–8</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#245585"></div>9–12</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#2a6daa"></div>13+</div>
+    <div class="leg-item"><div class="leg-sq" style="background:#1e2333;border:1px solid #2a3050"></div>0 / diagonal</div>
+  </div>
+
+  <!-- Detail panel -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="empty-state">Click any cell to see shared or unique courses and instructor assignments.</div>
+  </div>
+
+</div>
+
+<script src="frec-data.js"></script>
+<script>
+let mode = 'shared';
+let lastA = null, lastB = null;
+
+// Degree core pills
+const coreDiv = document.getElementById('core-courses');
+DEGREE_CORE.forEach(c => {
+  const d = INSTRUCTORS[c] || {};
+  const instr = [d.spring, d.fall].filter(Boolean).join(' / ') || '—';
+  coreDiv.innerHTML += `<span class="core-pill" title="${COURSE_TITLES[c]||c} · ${instr}">${c.replace('-',' ')}</span>`;
+});
+
+function sharedBg(n) {
+  if(n===0) return '#0f1117';
+  if(n<=4)  return '#1a2a3a';
+  if(n<=8)  return '#1e3d5a';
+  if(n<=12) return '#245585';
+  return '#2a6daa';
+}
+function instrBg(n) {
+  if(n===0) return '#0f1117';
+  if(n<=2)  return '#1f2c1f';
+  if(n<=4)  return '#27432a';
+  if(n<=6)  return '#2e5a33';
+  return '#367a3c';
+}
+function uniqueBg(n) {
+  if(n===0) return '#0f1117';
+  if(n<=3)  return '#2a1e0f';
+  if(n<=7)  return '#3d2810';
+  if(n<=12) return '#5a3a10';
+  return '#7a4e10';
+}
+
+function getUniqueCourses(a, b) {
+  const sb = new Set(MAJOR_COURSES[b]);
+  return MAJOR_COURSES[a].filter(c => !sb.has(c));
+}
+
+function getDistinctInstructors(a, b) {
+  const shared = getSharedCourses(a, b);
+  const s = new Set();
+  shared.forEach(c => getCourseInstructors(c).forEach(i => s.add(i)));
+  return s.size;
+}
+
+function setMode(m, el) {
+  mode = m;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  const notes = {
+    shared: 'Each cell shows the number of courses required by both majors. Click to see the full list.',
+    instr: 'Each cell shows the number of distinct instructors teaching shared courses between two majors.',
+    unique: 'Upper triangle = row major\'s unique course count. Lower = column major\'s unique count.',
+  };
+  document.getElementById('matrix-note').textContent = notes[m];
+  buildHeatmap();
+  if(lastA && lastB) showDetail(lastA, lastB);
+}
+
+function buildHeatmap() {
+  const table = document.getElementById('heatmap');
+  table.innerHTML = '';
+  const hr = table.insertRow();
+  const corner = document.createElement('th');
+  corner.className = 'corner'; hr.appendChild(corner);
+  MAJORS.forEach(m => {
+    const th = document.createElement('th');
+    th.className = 'hm-col-hdr';
+    th.style.background = MAJOR_COLORS[m];
+    th.innerHTML = `<div style="font-size:.8rem;font-weight:600">${m}</div><div style="font-size:.65rem;opacity:.8;margin-top:2px">${MAJOR_NAMES[m]}</div>`;
+    hr.appendChild(th);
+  });
+
+  MAJORS.forEach((mr, ri) => {
+    const tr = table.insertRow();
+    const rh = document.createElement('td');
+    rh.className = 'hm-row-hdr';
+    rh.style.background = MAJOR_COLORS[mr];
+    rh.textContent = mr;
+    tr.appendChild(rh);
+
+    MAJORS.forEach((mc, ci) => {
+      const td = document.createElement('td');
+      if(mr === mc) {
+        td.className = 'hm-cell diag';
+        td.innerHTML = `<div class="diag-inner">${MAJOR_COURSES[mr].length} courses</div>`;
+      } else {
+        td.className = 'hm-cell';
+        if(mode === 'shared') {
+          const n = getSharedCourses(mr, mc).length;
+          td.style.background = sharedBg(n);
+          td.innerHTML = n>0 ? `<div class="big">${n}</div><div class="small">shared</div>` : `<div class="small" style="color:var(--text3)">—</div>`;
+        } else if(mode === 'instr') {
+          const n = getDistinctInstructors(mr, mc);
+          td.style.background = instrBg(n);
+          td.innerHTML = n>0 ? `<div class="big">${n}</div><div class="small">${n===1?'instructor':'instructors'}</div>` : `<div class="small" style="color:var(--text3)">—</div>`;
+        } else {
+          const n = ri < ci ? getUniqueCourses(mr,mc).length : getUniqueCourses(mc,mr).length;
+          const lbl = ri < ci ? mr : mc;
+          td.style.background = uniqueBg(n);
+          td.innerHTML = n>0 ? `<div class="big">${n}</div><div class="small">${lbl} only</div>` : `<div class="small" style="color:var(--text3)">none</div>`;
+        }
+        td.onclick = () => { lastA=mr; lastB=mc; highlightCell(td); showDetail(mr,mc); };
+      }
+      tr.appendChild(td);
+    });
+  });
+}
+
+function highlightCell(el) {
+  document.querySelectorAll('.hm-cell.active').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function showDetail(a, b) {
+  const panel = document.getElementById('detail-panel');
+  const shared = getSharedCourses(a, b);
+  const uniA = getUniqueCourses(a, b);
+  const uniB = getUniqueCourses(b, a);
+  const instrCount = getDistinctInstructors(a, b);
+
+  let html = `<div class="dp-hdr">${MAJOR_NAMES[a]} <span style="color:var(--text3)">×</span> ${MAJOR_NAMES[b]}</div>`;
+  html += `<div class="dp-sub-tabs">
+    <button class="dp-sub-tab on" id="dst-shared" onclick="switchSub('shared','${a}','${b}',this)" style="background:#2a6daa">
+      Shared &nbsp;<span style="opacity:.8">${shared.length} courses</span>
+    </button>
+    <button class="dp-sub-tab" id="dst-instr" onclick="switchSub('instr','${a}','${b}',this)">
+      Instructors &nbsp;<span style="opacity:.7">${instrCount}</span>
+    </button>
+    <button class="dp-sub-tab" id="dst-uniA" onclick="switchSub('uniA','${a}','${b}',this)">
+      Only in ${a} &nbsp;<span style="opacity:.7">${uniA.length}</span>
+    </button>
+    <button class="dp-sub-tab" id="dst-uniB" onclick="switchSub('uniB','${a}','${b}',this)">
+      Only in ${b} &nbsp;<span style="opacity:.7">${uniB.length}</span>
+    </button>
+  </div>
+  <div id="dp-body"></div>`;
+  panel.innerHTML = html;
+  renderShared(a, b, shared);
+}
+
+function switchSub(which, a, b, el) {
+  document.querySelectorAll('.dp-sub-tab').forEach(t => { t.classList.remove('on'); t.style.background=''; });
+  el.classList.add('on');
+  if(which==='shared') { el.style.background='#2a6daa'; renderShared(a,b,getSharedCourses(a,b)); }
+  else if(which==='instr') { el.style.background='#2d8a48'; renderInstructors(a,b); }
+  else if(which==='uniA') { el.style.background=MAJOR_COLORS[a]; renderUnique(a,b,getUniqueCourses(a,b)); }
+  else { el.style.background=MAJOR_COLORS[b]; renderUnique(b,a,getUniqueCourses(b,a)); }
+}
+
+function courseRow(code, extra='') {
+  const d = INSTRUCTORS[code]||{};
+  const spPill = d.spring ? `<span class="sem-pill sem-sp">Sp</span>` : '';
+  const faPill = d.fall   ? `<span class="sem-pill sem-fa">Fa</span>` : '';
+  const instrSp = d.spring ? `<span title="Spring">${d.spring}</span>` : '';
+  const instrFa = d.fall   ? (d.spring ? ` · <span title="Fall">${d.fall}</span>` : `<span title="Fall">${d.fall}</span>`) : '';
+  const instrTxt = [instrSp, instrFa].filter(Boolean).join('');
+  return `<div class="course-item">
+    <span class="ci-code">${code.replace('-',' ')}</span>
+    <span class="ci-title">${COURSE_TITLES[code]||code}</span>
+    <span style="display:flex;gap:3px">${spPill}${faPill}</span>
+    <span class="ci-instr">${instrTxt||'—'}</span>
+  </div>`;
+}
+
+function renderShared(a, b, courses) {
+  const body = document.getElementById('dp-body');
+  if(!courses.length) { body.innerHTML=`<div class="empty-state">No shared required courses between ${MAJOR_NAMES[a]} and ${MAJOR_NAMES[b]}.</div>`; return; }
+  // Separate core from extra
+  const coreShared = courses.filter(c => DEGREE_CORE.includes(c));
+  const extraShared = courses.filter(c => !DEGREE_CORE.includes(c));
+  let html = '';
+  if(coreShared.length) {
+    html += `<div style="font-size:.72rem;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Degree core (${coreShared.length})</div>`;
+    html += `<div class="course-list-grid">${coreShared.map(c=>courseRow(c)).join('')}</div>`;
+  }
+  if(extraShared.length) {
+    html += `<div style="font-size:.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 6px">Additional shared requirements (${extraShared.length})</div>`;
+    html += `<div class="course-list-grid">${extraShared.map(c=>courseRow(c)).join('')}</div>`;
+  }
+  html += `<p class="instr-note">Sp = Spring 2026 · Fa = Fall 2026 timetable. Instructor listed is for that semester's section(s).</p>`;
+  body.innerHTML = html;
+}
+
+function renderInstructors(a, b) {
+  const body = document.getElementById('dp-body');
+  const shared = getSharedCourses(a, b);
+  const map = {};
+  shared.forEach(code => {
+    getCourseInstructors(code).forEach(instr => {
+      if(!map[instr]) map[instr] = [];
+      map[instr].push(code);
+    });
+  });
+  if(!Object.keys(map).length) { body.innerHTML=`<div class="empty-state">No instructor data found for shared courses.</div>`; return; }
+  let html = `<div style="font-size:.78rem;color:var(--text2);margin-bottom:.75rem">${shared.length} shared courses taught by ${Object.keys(map).length} instructor${Object.keys(map).length>1?'s':''} in 2025–26:</div>`;
+  html += `<div class="instr-grid">`;
+  Object.entries(map).sort((a,b)=>b[1].length-a[1].length).forEach(([instr, codes]) => {
+    html += `<div class="instr-card">
+      <div class="instr-card-hdr">${instr} <span style="opacity:.5;font-weight:400">(${codes.length} course${codes.length>1?'s':''})</span></div>`;
+    codes.forEach(code => {
+      const d = INSTRUCTORS[code]||{};
+      const sp = d.spring ? `<span class="sem-pill sem-sp">Sp</span>` : '';
+      const fa = d.fall   ? `<span class="sem-pill sem-fa">Fa</span>` : '';
+      html += `<div class="instr-course">
+        <span class="course-code">${code.replace('-',' ')}</span>
+        <span class="course-name">${COURSE_TITLES[code]||code}</span>
+        <span style="display:flex;gap:3px">${sp}${fa}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  body.innerHTML = html;
+}
+
+function renderUnique(major, other, courses) {
+  const body = document.getElementById('dp-body');
+  if(!courses.length) { body.innerHTML=`<div class="empty-state">All courses in ${MAJOR_NAMES[major]} are also required in ${MAJOR_NAMES[other]}.</div>`; return; }
+  let html = `<div style="font-size:.78rem;color:var(--text2);margin-bottom:.75rem">
+    Courses required by <strong style="color:${MAJOR_COLORS_L[major]}">${MAJOR_NAMES[major]}</strong> but <em>not</em> by <strong>${MAJOR_NAMES[other]}</strong>:
+  </div>`;
+  html += `<div class="course-list-grid">${courses.map(c=>courseRow(c)).join('')}</div>`;
+  body.innerHTML = html;
+}
+
+buildHeatmap();
+</script>
+</body>
+</html>
